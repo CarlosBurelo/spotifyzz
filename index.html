@@ -2,7 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Now Playing" />
+  <meta name="theme-color" content="#0a0a0a" />
   <title>Now Playing · Spotify</title>
   <link href="https://fonts.googleapis.com/css2?family=Circular+Std:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <style>
@@ -295,9 +299,74 @@
       color: var(--border);
       letter-spacing: .06em;
     }
+
+    /* Fullscreen button */
+    #btn-fullscreen {
+      position: fixed;
+      top: max(1rem, env(safe-area-inset-top));
+      right: 1rem;
+      z-index: 100;
+      background: rgba(255,255,255,.07);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background .2s, border-color .2s;
+    }
+    #btn-fullscreen:hover { background: rgba(29,185,84,.15); border-color: rgba(29,185,84,.4); }
+    #btn-fullscreen svg { width: 16px; height: 16px; fill: var(--muted); }
+
+    /* Fullscreen player — modo pantalla completa */
+    #player-card.fullscreen-mode {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      border-radius: 0;
+      border: none;
+      padding: max(3rem, calc(env(safe-area-inset-top) + 2rem)) 2rem max(2rem, env(safe-area-inset-bottom));
+      justify-content: center;
+      background: var(--black);
+    }
+    #player-card.fullscreen-mode .track-row {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 1.75rem;
+    }
+    #player-card.fullscreen-mode #album-art {
+      width: min(72vw, 300px);
+      height: min(72vw, 300px);
+      border-radius: 16px;
+    }
+    #player-card.fullscreen-mode #track-name { font-size: 1.3rem; }
+    #player-card.fullscreen-mode #artist-name { font-size: .95rem; }
+    #player-card.fullscreen-mode .track-info { min-width: unset; width: 100%; }
+
+    /* Ambient glow en fullscreen basado en color del album */
+    #player-card.fullscreen-mode::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 30%, var(--album-glow, rgba(29,185,84,.2)) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: -1;
+      transition: background 1s ease;
+    }
   </style>
 </head>
 <body>
+
+<!-- Fullscreen toggle -->
+<button id="btn-fullscreen" onclick="toggleFullscreen()" title="Pantalla completa" style="display:none">
+  <svg id="icon-expand" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 3h6v2H5v4H3V3zm12 0h6v6h-2V5h-4V3zM3 15h2v4h4v2H3v-6zm16 4h-4v2h6v-6h-2v4z"/></svg>
+  <svg id="icon-collapse" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display:none"><path d="M9 3H7v4H3v2h6V3zm6 0h2v4h4v2h-6V3zM3 15h4v4h2v-6H3v2zm14 4v-4h4v-2h-6v6h2z"/></svg>
+</button>
 
 <div class="container">
 
@@ -372,6 +441,28 @@
 </div>
 
 <script>
+// ─────────────────────────────────────────────
+// Fullscreen
+// ─────────────────────────────────────────────
+let isFullscreen = false;
+
+function toggleFullscreen() {
+  const card = document.getElementById('player-card');
+  const expand = document.getElementById('icon-expand');
+  const collapse = document.getElementById('icon-collapse');
+  isFullscreen = !isFullscreen;
+  card.classList.toggle('fullscreen-mode', isFullscreen);
+  expand.style.display = isFullscreen ? 'none' : 'block';
+  collapse.style.display = isFullscreen ? 'block' : 'none';
+  document.body.style.overflow = isFullscreen ? 'hidden' : '';
+  if (isFullscreen && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else if (!isFullscreen && document.exitFullscreen && document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && isFullscreen) toggleFullscreen(); });
+
 // ─────────────────────────────────────────────
 // PKCE helpers
 // ─────────────────────────────────────────────
@@ -513,6 +604,7 @@ function showPlayer(data) {
   document.getElementById('setup-card').style.display = 'none';
   document.getElementById('nothing-card').classList.remove('visible');
   document.getElementById('player-card').classList.add('visible');
+  document.getElementById('btn-fullscreen').style.display = 'flex';
 
   const track = data.item;
   const art = track.album.images[0]?.url || '';
